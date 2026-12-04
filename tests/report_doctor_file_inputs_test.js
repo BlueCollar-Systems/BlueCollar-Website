@@ -156,7 +156,37 @@ pickerBehavior.forEach(function(testCase) {
 });
 
 var errorBox = documentStub.getElementById('doctor-error');
+var reportPicker = documentStub.getElementById('report-file');
 var bootstrapJson = documentStub.getElementById('bootstrap-json');
+
+// Selecting a non-JSON report (from the loop above) must show plain-English guidance,
+// never raw JS Unexpected token errors, and blurring empty #bootstrap-json must not wipe it.
+assert.ok(
+  /not a valid JSON report/i.test(errorBox.textContent) && !/Unexpected token/i.test(errorBox.textContent),
+  'invalid report JSON must explain the error in plain English without Unexpected token'
+);
+bootstrapJson.value = '';
+bootstrapJson.dispatch('blur');
+assert.ok(
+  /not a valid JSON report/i.test(errorBox.textContent),
+  'blurring an empty #bootstrap-json must not clear an active report error'
+);
+
+// Dropping a PDF by content or .pdf filename gives PDF-specific plain-English guidance.
+reportPicker.files = [{ name: 'fictional_drawing.pdf', type: 'application/pdf', contents: '%PDF-1.7\n1 0 obj' }];
+reportPicker.dispatch('change');
+assert.ok(
+  /PDF drawing/.test(errorBox.textContent) && /_import_report\.json/.test(errorBox.textContent) &&
+  !/Unexpected token/i.test(errorBox.textContent),
+  'a .pdf file selected in #report-file must get plain-English PDF guidance'
+);
+bootstrapJson.value = '';
+bootstrapJson.dispatch('blur');
+assert.ok(
+  /PDF drawing/.test(errorBox.textContent),
+  'blurring #bootstrap-json must preserve the PDF report error'
+);
+
 bootstrapJson.value = '{"schema":"other/1.0","rows":[]}';
 bootstrapJson.dispatch('blur');
 assert.ok(
@@ -166,8 +196,8 @@ assert.ok(
 bootstrapJson.value = '{not json';
 bootstrapJson.dispatch('blur');
 assert.ok(
-  /parts file/i.test(errorBox.textContent),
-  'a parts file that is not JSON must be explained'
+  /parts file/i.test(errorBox.textContent) && !/Unexpected token/i.test(errorBox.textContent),
+  'a parts file that is not JSON must be explained without Unexpected token'
 );
 bootstrapJson.value = '{"schema":"bcs.parts_bootstrap/1.0","rows":[]}';
 bootstrapJson.dispatch('blur');
@@ -177,4 +207,4 @@ assert.strictEqual(
   'a valid parts file must clear the parts-file message'
 );
 
-console.log('PASS report_doctor_file_inputs_test: unique label targets and working callbacks');
+console.log('PASS report_doctor_file_inputs_test: unique label targets, plain-English PDF/JSON errors and working callbacks');

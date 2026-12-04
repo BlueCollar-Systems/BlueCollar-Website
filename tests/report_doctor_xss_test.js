@@ -397,7 +397,7 @@ terminalOnly.extra.result_status = 'future_unrecognized_status';
 expectReport(terminalOnly, 'Review', 'Import Status Needs Review');
 
 [
-  'broken json', '{}', 'null', '[]', '42', '"hello"',
+  'broken json', '%PDF-1.7\n1 0 obj\n<<>>\nendobj', '{}', 'null', '[]', '42', '"hello"',
   '{"unrelated":"document"}', '{"host":"Blender"}',
   '{"schema":{"toString":null,"valueOf":null}}',
   '{"host":{"toString":null,"valueOf":null},"result":{"pages":1}}',
@@ -405,13 +405,22 @@ expectReport(terminalOnly, 'Review', 'Import Status Needs Review');
   '{"schema":"bcs.import_report/1.1"}',
   '{"schema":"bcs.parts_bootstrap/1.0","rows":[]}',
   '{"schema":"other/1.0","host":"Blender","result":{"pages":1}}',
-  '{"schema":"bcs.ready_check/1.0","status":"pass","checks":[]}'
+  '{"schema":"bcs.ready_check/1.0","status":"pass","checks":[]}',
+  '{"schema":"bcs.resumable_import_report/1.0"}',
+  '{"schema":"bcs.resumable_import_report/1.0","result":"complete","pages_requested":[],"pages_certified":[]}',
+  '{"schema":"bcs.resumable_import_report/1.0","result":"complete","pages_requested":[0],"pages_certified":[0]}',
+  '{"schema":"bcs.resumable_import_report/1.0","result":"complete","pages_requested":[1],"pages_certified":"1"}',
+  '{"schema":"bcs.resumable_import_report/1.0","result":"complete","pages_requested":[1],"pages_certified":[1],"pages_degraded":["bad"]}',
+  '{"schema":"bcs.resumable_import_report/1.0","result":"complete","pages_requested":[1],"pages_certified":[1],"page_reports":[42]}',
+  '{"schema":"bcs.resumable_import_report/1.0","result":"complete","pages_requested":[1],"pages_certified":[1],"warnings":-1}',
+  '{"schema":"bcs.resumable_import_report/2.0","result":"complete","pages_requested":[1],"pages_certified":[1]}'
 ].forEach(function(invalid) {
   // Always precede failure with a real result and tag table to expose stale UI.
   expectReport(sharedReport(), 'Healthy');
   assert.ok(elements['doctor-tags-table'].childNodes.length);
   analyzeInput(invalid);
   assert.ok(elements['doctor-error'].textContent, 'invalid input must explain why it was rejected');
+  assert.ok(!/Unexpected token/i.test(elements['doctor-error'].textContent), 'error must never expose raw JSON.parse Unexpected token');
   assert.strictEqual(elements['doctor-output'].classList.contains('hidden'), true);
   assert.strictEqual(elements['doctor-tags-section'].classList.contains('hidden'), true);
   assert.strictEqual(elements['doctor-title'].textContent, '');
@@ -477,6 +486,121 @@ expectReport({
 }, 'Not Ready');
 assert.ok(!rowText(elements['doctor-findings']).includes('All ready checks passed'));
 assert.ok(!rowText(elements['doctor-actions']).includes('No repair actions needed'));
+
+// Resumable import reports (bcs.resumable_import_report/1.0) written by LibreCAD GUI / --resume.
+var resumableClean = {
+  schema: 'bcs.resumable_import_report/1.0',
+  result: 'complete',
+  input_sha256: '0'.repeat(64),
+  options_sha256: '1'.repeat(64),
+  pages_requested: [1, 2],
+  pages_certified: [1, 2],
+  pages_degraded: [],
+  text_items_degraded: [],
+  text_items_degraded_total: 0,
+  text_items_degraded_truncated: false,
+  page_reports: [
+    'C:\\fictional_jobs\\D042_resume\\page_0001_import_report.json',
+    'C:\\fictional_jobs\\D042_resume\\page_0002_import_report.json'
+  ],
+  warnings: 0,
+  clip_fill_delivery: { resolved_exactly: 4, dropped_invisible: 0, approximated: 0, dropped: 0 },
+  text_glyph_codes: { spans_examined: 0, recovered: 0, unproven: 0 },
+  searchable_text_companions: { enabled: true, written: 18, not_representable: 0, failed: 0, mismatch: 0, layers: ['P001_TEXT_SEARCH', 'P002_TEXT_SEARCH'] },
+  resolved_scale: { factor: 48, notation: '1/4" = 1\'-0"', source: 'titleblock', confidence: 0.98, fallback_reason: null },
+  pictures_omitted_r12: { pictures: 0, pages: [] },
+  output: 'C:\\fictional_jobs\\D042.dxf'
+};
+expectReport(resumableClean, 'Healthy', 'Resumable Import Looks Healthy');
+assert.strictEqual(metricValue('Host'), 'LibreCAD');
+assert.strictEqual(metricValue('Result'), 'Complete');
+assert.strictEqual(metricValue('Pages requested'), '2');
+assert.strictEqual(metricValue('Pages certified'), '2');
+assert.strictEqual(metricValue('Pages degraded'), '0');
+assert.strictEqual(metricValue('Pages skipped'), '0');
+assert.strictEqual(metricValue('Warnings'), '0');
+assert.strictEqual(metricValue('Page reports'), '2');
+assert.ok(metricValue('Resolved scale').includes('1/4" = 1\'-0"'));
+assert.ok(rowText(elements['doctor-findings']).includes('Drawing scale found: 1/4" = 1\'-0" (98% confidence, factor 48'));
+assert.ok(rowText(elements['doctor-findings']).includes('Searchable text companions enabled: 18 hidden string(s) written'));
+assert.ok(rowText(elements['doctor-actions']).includes('page_reports'));
+assert.ok(rowText(elements['doctor-actions']).includes('_resume'));
+assert.ok(!elements['doctor-support'].textContent.includes('C:\\fictional_jobs\\'), 'support summary must not leak local filesystem paths');
+assert.strictEqual(elements['doctor-tags-section'].classList.contains('hidden'), false, 'parts sidecar still renders alongside resumable report');
+
+// Minimal early v1.0 resumable report (without optional newer keys) still validates cleanly.
+expectReport({
+  schema: 'bcs.resumable_import_report/1.0',
+  result: 'complete',
+  pages_requested: [1],
+  pages_certified: [1]
+}, 'Healthy', 'Resumable Import Looks Healthy');
+assert.strictEqual(metricValue('Host'), 'LibreCAD');
+assert.strictEqual(metricValue('Resolved scale'), 'None detected');
+
+// Degraded / warning resumable report with hostile XSS payload inside degraded reason.
+var resumableDegraded = {
+  schema: 'bcs.resumable_import_report/1.0',
+  result: 'complete',
+  pages_requested: [1, 2, 3],
+  pages_certified: [1],
+  pages_degraded: [2],
+  text_items_degraded: [
+    { source_id: 'text_span:2:1', page: 2, text: 'DIM', reason: HOSTILE, reason_code: 'item_degraded_after_unproven_failure', proof_class: 'unproven_failure', delivered: 'raster' }
+  ],
+  text_items_degraded_total: 1,
+  text_items_degraded_truncated: false,
+  page_reports: [
+    'C:\\fictional_jobs\\D042_resume\\page_0001_import_report.json',
+    'C:\\fictional_jobs\\D042_resume\\page_0002_import_report.json'
+  ],
+  warnings: 7,
+  clip_fill_delivery: { resolved_exactly: 1, dropped_invisible: 0, approximated: 1, dropped: 1 },
+  text_glyph_codes: { spans_examined: 2, recovered: 1, unproven: 1 },
+  searchable_text_companions: { enabled: true, written: 10, not_representable: 1, failed: 1, mismatch: 0, layers: ['P001_TEXT_SEARCH'] },
+  resolved_scale: { factor: 48, notation: '1/4" = 1\'-0"', source: 'note', confidence: 0.55, fallback_reason: 'low_confidence' },
+  pictures_omitted_r12: { pictures: 2, pages: [{ page: 2, pictures: 2, layer: 'P002_PICTURES_OMITTED_R12' }] }
+};
+expectReport(resumableDegraded, 'Review');
+assert.strictEqual(metricValue('Host'), 'LibreCAD');
+assert.strictEqual(metricValue('Pages requested'), '3');
+assert.strictEqual(metricValue('Pages certified'), '1');
+assert.strictEqual(metricValue('Pages degraded'), '1');
+assert.strictEqual(metricValue('Pages skipped'), '1');
+assert.strictEqual(metricValue('Warnings'), '7');
+assert.strictEqual(metricValue('Resolved scale'), 'Unverified (1/4" = 1\'-0")');
+var degradedFindings = rowText(elements['doctor-findings']);
+var degradedActions = rowText(elements['doctor-actions']);
+assert.ok(degradedFindings.includes('Drawing scale was not confirmed (1/4" = 1\'-0") at 55% confidence'));
+assert.ok(degradedFindings.includes('Degraded text: 1 text item(s) could not be certified on page(s) 2'));
+assert.ok(degradedFindings.includes(HOSTILE), 'degraded reason renders literally');
+assert.ok(degradedFindings.includes('DXF R12 picture omission: 2 picture(s) were left out'));
+assert.ok(degradedFindings.includes('Searchable text companions: 10 written, 1 failed, 0 verification mismatch(es)'));
+assert.ok(degradedFindings.includes('Clipped fills: 1 dropped and 1 approximated'));
+assert.ok(degradedFindings.includes('Raw glyph-code text: 1 span(s) had unproven glyph-code mappings'));
+assert.ok(degradedFindings.includes('Skipped or unfinished page(s): 3'));
+assert.ok(degradedActions.includes('P###_TEXT_DEGRADED'));
+assert.ok(degradedActions.includes('DXF R2010'));
+assert.ok(degradedActions.includes('Convert / Resume'));
+assert.ok(degradedActions.includes('page_reports') && degradedActions.includes('_resume'));
+assert.strictEqual(innerHTMLWrites.length, 0, 'resumable report rendering must never use innerHTML');
+assert.ok(!collectDescendants(elements['doctor-findings']).some(function(node) { return node.tagName === 'IMG'; }));
+
+// Cancelled resumable report retains terminal Cancelled risk status.
+expectReport({
+  schema: 'bcs.resumable_import_report/1.0',
+  result: 'cancelled',
+  pages_requested: [1, 2, 3],
+  pages_certified: [1],
+  pages_degraded: [],
+  warnings: 0,
+  page_reports: ['C:\\fictional_jobs\\D042_resume\\page_0001_import_report.json']
+}, 'Cancelled', 'Resumable Import Cancelled');
+assert.strictEqual(elements['doctor-status'].className, 'doctor-pill doctor-pill-risk');
+assert.strictEqual(metricValue('Pages skipped'), '2');
+assert.ok(rowText(elements['doctor-actions']).includes('Convert / Resume'));
+assert.ok(rowText(elements['doctor-actions']).includes('_resume'));
+
 elements['clear-report'].dispatch('click');
 assert.strictEqual(elements['report-json'].value, '');
 assert.strictEqual(elements['doctor-support'].textContent, '');

@@ -29,7 +29,7 @@ var EDITABLE = 'Editable text (LibreCAD font)';
 var LIBRECAD_NEVER = [
   'Use Labels', 'Try Labels', 'compare against Labels mode', 'Labels for editable',
   'once your LibreCAD importer has it', 'Until that release', 'Raster/Hybrid',
-  'maps to editable DXF TEXT', '--librecad-exe'
+  'maps to editable DXF TEXT', '--librecad-exe', 'ordinary TrueType'
 ];
 
 // Per-word delivery records shaped like the ones LibreCAD importer main
@@ -138,7 +138,11 @@ var CASES = [
     report: report('LibreCAD', 'text', null, zeroEditable(FONT_FOUND)),
     findingsMust: ['was chosen, but no text came in as editable text', "LibreCAD's font was found", NO_CFF_PEN, NO_ROMANS],
     findingsMustNot: ['0 text item(s)', 'letter shapes differ from the PDF', 'not found', 'likely reason', '_RepresentationImpossible'],
-    actionsMust: ['ordinary TrueType', 'CID-keyed CFF', 'symbol font', 'R12', 'reason for each word'],
+    actionsMust: [
+      'v1.0.119', 'embedded TrueType fonts with measurable straight stems',
+      'Arial or Helvetica', 'italic or unmeasured TrueType', 'unembedded fonts',
+      'CID-keyed CFF', 'symbol font', 'R12', 'reason for each word'
+    ],
     actionsMustNot: INSTALL_ADVICE.concat(['BCS_LIBRECAD_EXECUTABLE']),
     mustNot: LIBRECAD_NEVER
   },
@@ -160,7 +164,11 @@ var CASES = [
     report: report('LibreCAD', 'text', null, zeroEditable()),
     findingsMust: ['was chosen, but no text came in as editable text', 'does not record why'],
     findingsMustNot: ['0 text item(s)', 'not found', 'likely reason'],
-    actionsMust: ['If the importer said LibreCAD was not found', 'Locate LibreCAD...', 'BCS_LIBRECAD_EXECUTABLE', 'ordinary TrueType'],
+    actionsMust: [
+      'If the importer said LibreCAD was not found', 'Locate LibreCAD...', 'BCS_LIBRECAD_EXECUTABLE',
+      'v1.0.119', 'embedded TrueType fonts with measurable straight stems',
+      'italic or unmeasured TrueType', 'unembedded fonts'
+    ],
     mustNot: LIBRECAD_NEVER
   },
   {
