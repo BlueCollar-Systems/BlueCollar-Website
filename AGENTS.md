@@ -66,8 +66,9 @@ visitor sees. Do not dispatch CI repeatedly without diagnosing a failure.
 ## Privacy and product promises
 
 - Use fictional jobs, marks and companies. Never publish shop PDFs, CAD files,
-  customer details, tokens or credentials. The private privacy guard must pass
-  before a commit and across the new commit range before a push.
+  customer details, tokens or credentials. If the private privacy guard exists, it
+  must pass before a commit and across the new commit range before a push;
+  otherwise read your whole diff for real job values before pushing.
 - Secrets stay in GitHub/Cloudflare configuration. Do not read or print their
   values. No local credential or `.env` file belongs in `_site/`.
 - Describe the current product, including install and host limits. Describe future
@@ -75,6 +76,8 @@ visitor sees. Do not dispatch CI repeatedly without diagnosing a failure.
   cloud shop sync, engineering certification, a paid tier or a price.
 - Policy and Terms drafts need factual review and owner approval before
   publication. Do not invent legal identity, data practices or contractual terms.
-- Heavy browser suites use the shared `heavy-browser` lock. Locks guard resources,
-  not source edits; there is no free-RAM minimum. Keep evidence on
-  `G:\BlueCollar-Test-Results`, never on `D:`.
+- If `C:\BlueCollar-Shared\bin\bc_lock.py` exists, run heavy browser suites under
+  its shared `heavy-browser` lock; otherwise run only one heavy job at a time.
+  Locks guard resources, not source edits; there is no free-RAM minimum. Keep
+  local evidence under `C:\TMP\BlueCollar-Test-Results\<date>` (G: is a failing
+  drive; do not use `D:`).
