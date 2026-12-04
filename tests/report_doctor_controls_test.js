@@ -53,12 +53,12 @@ function harness(clipboard, fallback = false) {
     elements['bootstrap-json'].dispatch('blur');
     return elements['doctor-tags-table'].querySelectorAll('.copy-tag');
   }
-  function select(id) {
-    elements[id].files = [{ name: 'fictional.json' }];
+  function select(id, file) {
+    elements[id].files = [file || { name: 'fictional.json' }];
     elements[id].dispatch('change');
     return readers[readers.length - 1];
   }
-  return { elements, document, copied, sidecar, select };
+  return { elements, document, copied, readers, sidecar, select };
 }
 const row = { part_id: 'training-part', piece_mark: 'DEMO-1', quantity: 0 };
 
@@ -139,4 +139,63 @@ test('Clear invalidates pending file reads and file errors explain recovery', ()
   assert.match(h.elements['doctor-error'].textContent, /Could not read the selected parts sidecar/);
   h.select('report-file').onerror();
   assert.match(h.elements['doctor-error'].textContent, /Could not read the selected file/);
+});
+
+test('dropping a PDF or non-JSON file yields plain-English guidance without raw parser errors', () => {
+  const h = harness();
+  const readersBefore = h.readers.length;
+  h.select('report-file', { name: 'fictional_drawing.pdf', type: 'application/pdf' });
+  assert.equal(h.readers.length, readersBefore, 'PDF file should be rejected before reading binary bytes');
+  assert.equal(h.elements['report-json'].value, '');
+  assert.match(h.elements['doctor-error'].textContent, /PDF drawing.*_import_report\.json/);
+  assert.doesNotMatch(h.elements['doctor-error'].textContent, /Unexpected token|SyntaxError/i);
+
+  h.elements['report-json'].value = '%PDF-1.7\n1 0 obj\n<<>>\nendobj';
+  h.elements['analyze-report'].dispatch('click');
+  assert.match(h.elements['doctor-error'].textContent, /PDF drawing.*_import_report\.json/);
+  assert.doesNotMatch(h.elements['doctor-error'].textContent, /Unexpected token|SyntaxError/i);
+
+  h.elements['report-json'].value = 'not valid json at all';
+  h.elements['analyze-report'].dispatch('click');
+  assert.match(h.elements['doctor-error'].textContent, /not a valid JSON report.*_import_report\.json/);
+  assert.doesNotMatch(h.elements['doctor-error'].textContent, /Unexpected token|SyntaxError/i);
+
+  h.select('bootstrap-file', { name: 'fictional_drawing.pdf', type: 'application/pdf' });
+  assert.match(h.elements['doctor-error'].textContent, /PDF drawing.*parts_bootstrap\.json/);
+  assert.doesNotMatch(h.elements['doctor-error'].textContent, /Unexpected token|SyntaxError/i);
+
+  h.elements['bootstrap-json'].value = '%PDF-1.4\n...';
+  h.elements['bootstrap-json'].dispatch('blur');
+  assert.match(h.elements['doctor-error'].textContent, /PDF drawing.*parts_bootstrap\.json/);
+
+  h.elements['bootstrap-json'].value = '{broken';
+  h.elements['bootstrap-json'].dispatch('blur');
+  assert.match(h.elements['doctor-error'].textContent, /not valid JSON.*parts_bootstrap\.json/);
+  assert.doesNotMatch(h.elements['doctor-error'].textContent, /Unexpected token|Expected property/i);
+});
+
+test('bootstrap-json blur preserves an active report error but clears bootstrap errors once fixed', () => {
+  const h = harness();
+  h.elements['report-json'].value = '%PDF-1.7\n1 0 obj';
+  h.elements['analyze-report'].dispatch('click');
+  const reportError = h.elements['doctor-error'].textContent;
+  assert.match(reportError, /PDF drawing/);
+
+  // Tabbing through an empty #bootstrap-json must not wipe the report error.
+  h.elements['bootstrap-json'].value = '';
+  h.elements['bootstrap-json'].dispatch('blur');
+  assert.equal(h.elements['doctor-error'].textContent, reportError);
+
+  // Tabbing through a valid #bootstrap-json must also preserve the report error.
+  h.elements['bootstrap-json'].value = JSON.stringify({ schema: 'bcs.parts_bootstrap/1.0', rows: [row] });
+  h.elements['bootstrap-json'].dispatch('blur');
+  assert.equal(h.elements['doctor-error'].textContent, reportError);
+
+  // A bootstrap error still clears when #bootstrap-json is later fixed or emptied.
+  h.elements['bootstrap-json'].value = '{broken';
+  h.elements['bootstrap-json'].dispatch('blur');
+  assert.match(h.elements['doctor-error'].textContent, /parts sidecar/i);
+  h.elements['bootstrap-json'].value = '';
+  h.elements['bootstrap-json'].dispatch('blur');
+  assert.equal(h.elements['doctor-error'].textContent, '');
 });

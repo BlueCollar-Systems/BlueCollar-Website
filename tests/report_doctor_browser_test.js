@@ -116,8 +116,52 @@ var REPORT_TEST = String.raw`
     check(shown(tagsSection) && tagsSection.querySelectorAll('tbody tr').length === 3,
       'Analyze with only a parts file must keep the parts list on screen');
 
+    // W3: dropping a PDF drawing or non-JSON file shows plain shop-English guidance
+    // without raw Unexpected token text, and blurring empty #bootstrap-json preserves it.
+    document.getElementById('clear-report').click();
+    var pdfTransfer = new DataTransfer();
+    pdfTransfer.items.add(new File(['%PDF-1.7\n1 0 obj\n<<>>\nendobj'], 'fictional_drawing.pdf', { type: 'application/pdf' }));
+    reportFile.files = pdfTransfer.files;
+    reportFile.dispatchEvent(new Event('change', { bubbles: true }));
+    var pdfErr = document.getElementById('doctor-error').textContent;
+    check(/PDF drawing/.test(pdfErr) && /_import_report\.json/.test(pdfErr),
+      'dropping a .pdf file must show plain-English PDF error; got: ' + pdfErr);
+    check(!/Unexpected token/i.test(pdfErr), 'PDF error must not leak raw JSON.parse syntax message');
+    bootstrapJson.value = '';
+    bootstrapJson.dispatchEvent(new Event('blur'));
+    check(document.getElementById('doctor-error').textContent === pdfErr,
+      'blurring an empty #bootstrap-json must not wipe the active report error');
+
+    // W6: loading a LibreCAD resumable import report works end-to-end in the browser.
+    var resumableJson = JSON.stringify({
+      schema: 'bcs.resumable_import_report/1.0',
+      result: 'complete',
+      pages_requested: [1, 2],
+      pages_certified: [1],
+      pages_degraded: [2],
+      text_items_degraded: [{ page: 2, delivered: 'raster', reason: 'unverified font', reason_code: 'item_degraded_after_unproven_failure' }],
+      text_items_degraded_total: 1,
+      text_items_degraded_truncated: false,
+      page_reports: ['C:\\fictional_jobs\\D042_resume\\page_0001_import_report.json', 'C:\\fictional_jobs\\D042_resume\\page_0002_import_report.json'],
+      warnings: 2,
+      searchable_text_companions: { enabled: true, written: 12, not_representable: 0, failed: 0, mismatch: 0, layers: ['P001_TEXT_SEARCH'] },
+      resolved_scale: { factor: 48, notation: '1/4" = 1\'-0"', source: 'titleblock', confidence: 0.95, fallback_reason: null },
+      pictures_omitted_r12: { pictures: 1, pages: [{ page: 2, pictures: 1 }] }
+    });
+    selectFile(reportFile, 'D042_import_report.json', resumableJson);
+    await waitForValue(reportJson, resumableJson);
+    check(document.getElementById('doctor-error').textContent === '',
+      'resumable import report must be accepted without error: ' + document.getElementById('doctor-error').textContent);
+    check(shown(output), 'resumable import report must show the diagnosis panel');
+    check(document.getElementById('doctor-status').textContent === 'Review',
+      'degraded resumable report must show Review status; got: ' + document.getElementById('doctor-status').textContent);
+    check(document.getElementById('doctor-metrics').textContent.indexOf('LibreCAD') !== -1,
+      'resumable import report must identify host LibreCAD');
+    check(document.getElementById('doctor-actions').textContent.indexOf('_resume') !== -1,
+      'resumable import report must point to _resume page reports');
+
     result.dataset.status = 'pass';
-    result.textContent = 'PASS real label, File, input.files, change, FileReader behavior and the parts list without a report';
+    result.textContent = 'PASS real label, File, input.files, change, FileReader behavior, PDF/blur handling, resumable report and parts list';
   }).catch(function(error) {
     result.dataset.status = 'fail';
     result.textContent = error.stack || error.message || String(error);

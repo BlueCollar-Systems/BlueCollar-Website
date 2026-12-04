@@ -20,8 +20,28 @@
   var tagsSummary = document.getElementById('doctor-tags-summary');
   var reportReadVersion = 0;
   var bootstrapReadVersion = 0;
+  var errorSource = '';
+
+  var PDF_REPORT_ERROR = 'That looks like a PDF drawing, not an import report. Choose the _import_report.json file saved next to your drawing (or open Import Health to find it).';
+  var INVALID_REPORT_JSON_ERROR = 'This file is not a valid JSON report. Choose the _import_report.json or Ready Check JSON file from the importer.';
+  var UNEXPECTED_REPORT_ERROR = 'Could not analyze this report because its structure is unexpected or incomplete. Choose an unmodified _import_report.json or Ready Check JSON file from the importer.';
+  var PDF_BOOTSTRAP_ERROR = 'That looks like a PDF drawing, not a parts list file. Choose the parts_bootstrap.json file saved by the importer (schema bcs.parts_bootstrap/1.0).';
+  var INVALID_BOOTSTRAP_JSON_ERROR = 'Could not parse parts sidecar JSON: this parts file is not valid JSON. Choose the parts_bootstrap.json file saved by the importer (schema bcs.parts_bootstrap/1.0).';
 
   if (!jsonInput || !analyzeButton) return;
+
+  function looksLikePdfText(text) {
+    if (typeof text !== 'string' || !text) return false;
+    var head = text.slice(0, 1024).replace(/^\uFEFF/, '');
+    return /^\s*%PDF-/i.test(head) || head.indexOf('%PDF-') >= 0;
+  }
+
+  function isPdfFile(file) {
+    if (!file || typeof file !== 'object') return false;
+    var name = typeof file.name === 'string' ? file.name.trim().toLowerCase() : '';
+    var type = typeof file.type === 'string' ? file.type.trim().toLowerCase() : '';
+    return /\.pdf$/.test(name) || type === 'application/pdf';
+  }
 
   function bootstrapRows(data) {
     if (!data || typeof data !== 'object') return [];
@@ -160,20 +180,20 @@
     try {
       var data = JSON.parse(text);
       if (!data || typeof data !== 'object' || Array.isArray(data)) {
-        setError('The parts sidecar must be a JSON object containing rows, parts, or candidates. Report Doctor expects schema bcs.parts_bootstrap/1.0.');
+        setError('The parts sidecar must be a JSON object containing rows, parts, or candidates. Report Doctor expects schema bcs.parts_bootstrap/1.0.', 'bootstrap');
         return null;
       }
       if (data.schema && data.schema !== 'bcs.parts_bootstrap/1.0') {
-        setError('Unsupported parts sidecar schema: ' + safeText(data.schema) + '. This parts file is not schema bcs.parts_bootstrap/1.0, so its rows were not listed.');
+        setError('Unsupported parts sidecar schema: ' + safeText(data.schema) + '. This parts file is not schema bcs.parts_bootstrap/1.0, so its rows were not listed.', 'bootstrap');
         return null;
       }
       if (!Array.isArray(data.rows) && !Array.isArray(data.parts) && !Array.isArray(data.candidates)) {
-        setError('The parts sidecar must be a JSON object containing rows, parts, or candidates. Report Doctor expects schema bcs.parts_bootstrap/1.0.');
+        setError('The parts sidecar must be a JSON object containing rows, parts, or candidates. Report Doctor expects schema bcs.parts_bootstrap/1.0.', 'bootstrap');
         return null;
       }
       return { rows: bootstrapRows(data), note: typeof data.note === 'string' ? data.note.trim() : '' };
-    } catch (err) {
-      setError('Could not parse parts sidecar JSON: ' + err.message + ' This parts file is not readable. Report Doctor expects schema bcs.parts_bootstrap/1.0.');
+    } catch (_) {
+      setError(looksLikePdfText(text) ? PDF_BOOTSTRAP_ERROR : INVALID_BOOTSTRAP_JSON_ERROR, 'bootstrap');
       return null;
     }
   }
@@ -182,9 +202,16 @@
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
-  function setError(message) {
+  function setError(message, source) {
     if (!errorBox) return;
     errorBox.textContent = message || '';
+    errorSource = message ? (source || '') : '';
+  }
+
+  function clearErrorFor(source) {
+    if (!source || errorSource === source) {
+      setError('');
+    }
   }
 
   function copyText(text, button, label) {
@@ -205,7 +232,7 @@
         if (!document.execCommand || !document.execCommand('copy')) throw new Error('Copy unavailable');
         copied();
       } catch (_) {
-        setError('Copy failed. Select the displayed text and copy it manually.');
+        setError('Copy failed. Select the displayed text and copy it manually.', 'copy');
       } finally {
         document.body.removeChild(input);
         button.focus();
@@ -328,6 +355,7 @@
       ['metadata', 'host']
     ]);
     var text = typeof raw === 'string' && raw.trim() ? raw.trim() : 'Unknown';
+    if (text === 'Unknown' && isResumableImportReport(report)) return 'LibreCAD';
     var lower = text.toLowerCase();
     if (lower.indexOf('sketchup') >= 0) return 'SketchUp';
     if (lower.indexOf('freecad') >= 0) return 'FreeCAD';
@@ -575,6 +603,31 @@
     return report && typeof report.schema === 'string' && report.schema.indexOf('bcs.ready_check/') === 0;
   }
 
+  function isResumableImportReport(report) {
+    return Boolean(report && typeof report.schema === 'string' && /^bcs\.resumable_import_report\/1\.\d+$/.test(report.schema));
+  }
+
+  function isPositiveIntArray(value) {
+    if (!Array.isArray(value)) return false;
+    for (var i = 0; i < value.length; i++) {
+      var n = value[i];
+      if (typeof n !== 'number' || !isFinite(n) || Math.floor(n) !== n || n < 1) return false;
+    }
+    return true;
+  }
+
+  function formatPageList(pages) {
+    if (!Array.isArray(pages) || !pages.length) return 'None';
+    if (pages.length <= 12) return pages.join(', ');
+    return pages.slice(0, 10).join(', ') + ', ... (' + pages.length + ' total)';
+  }
+
+  function truncateText(value, maxLen) {
+    var text = String(value || '').replace(/\s+/g, ' ').trim();
+    if (!text) return '';
+    return text.length > maxLen ? text.slice(0, maxLen - 3) + '...' : text;
+  }
+
   function isRecord(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
   }
@@ -702,6 +755,19 @@
           })) return 'Ready Check JSON must include a valid status and checks.';
       return '';
     }
+    if (isResumableImportReport(report)) {
+      var resWarnings = report.warnings === undefined ? 0 : toNumber(report.warnings);
+      if (typeof report.result !== 'string' || !report.result.trim() ||
+          !isPositiveIntArray(report.pages_requested) || !report.pages_requested.length ||
+          !isPositiveIntArray(report.pages_certified) ||
+          (report.pages_degraded !== undefined && !isPositiveIntArray(report.pages_degraded)) ||
+          (report.page_reports !== undefined && (!Array.isArray(report.page_reports) ||
+            report.page_reports.some(function(item) { return typeof item !== 'string'; }))) ||
+          resWarnings === null || resWarnings < 0) {
+        return 'Resumable import report JSON must include a valid result, pages_requested, and pages_certified.';
+      }
+      return '';
+    }
     var hasSchema = report.schema !== undefined;
     if (hasSchema && (typeof report.schema !== 'string' || !/^bcs\.import_report\/1\.\d+$/.test(report.schema))) {
       return 'This JSON is not a supported import report or Ready Check. Choose import_report.json.';
@@ -774,6 +840,285 @@
     output.classList.remove('hidden');
   }
 
+  function analyzeResumableReport(report) {
+    clearNode(metrics);
+    clearNode(findings);
+    clearNode(actions);
+
+    var host = detectHost(report);
+    var rawResult = String(report.result || '').trim().toLowerCase();
+    var outcomeState = '';
+    var resultDisplay = safeText(report.result);
+    if (['complete', 'completed', 'success', 'succeeded', 'ok', 'pass'].indexOf(rawResult) >= 0) {
+      resultDisplay = 'Complete';
+    } else if (rawResult === 'cancelled' || rawResult === 'canceled') {
+      outcomeState = 'cancelled';
+      resultDisplay = 'Cancelled';
+    } else if (['failed', 'error', 'failure', 'aborted'].indexOf(rawResult) >= 0) {
+      outcomeState = 'failed';
+      resultDisplay = 'Failed';
+    } else if (['incomplete', 'pending', 'pending_export', 'partial'].indexOf(rawResult) >= 0) {
+      outcomeState = 'incomplete';
+      resultDisplay = 'Incomplete';
+    } else {
+      outcomeState = 'unknown';
+    }
+
+    var pagesRequested = report.pages_requested;
+    var pagesCertified = report.pages_certified;
+    var pagesDegraded = Array.isArray(report.pages_degraded) ? report.pages_degraded : [];
+    var completedSet = {};
+    pagesCertified.forEach(function(p) { completedSet[p] = true; });
+    pagesDegraded.forEach(function(p) { completedSet[p] = true; });
+    var pagesSkipped = pagesRequested.filter(function(p) { return !completedSet[p]; });
+
+    var pageReports = Array.isArray(report.page_reports)
+      ? report.page_reports.filter(function(p) { return typeof p === 'string' && p.trim() !== ''; })
+      : [];
+
+    var degradedItems = Array.isArray(report.text_items_degraded) ? report.text_items_degraded : [];
+    var degradedTotal = toNumber(report.text_items_degraded_total);
+    if (degradedTotal === null) degradedTotal = degradedItems.length;
+    var degradedTruncated = report.text_items_degraded_truncated === true;
+
+    var searchBlock = isRecord(report.searchable_text_companions) ? report.searchable_text_companions : null;
+    var searchEnabled = searchBlock ? model3dTriState(searchBlock.enabled) : null;
+    var searchWritten = searchBlock ? (toNumber(searchBlock.written) || 0) : 0;
+    var searchNotRep = searchBlock ? (toNumber(searchBlock.not_representable) || 0) : 0;
+    var searchFailed = searchBlock ? (toNumber(searchBlock.failed) || 0) : 0;
+    var searchMismatch = searchBlock ? (toNumber(searchBlock.mismatch) || 0) : 0;
+    var searchLayers = searchBlock && Array.isArray(searchBlock.layers)
+      ? searchBlock.layers.filter(function(l) { return typeof l === 'string' && l.trim() !== ''; })
+      : [];
+    var searchWarnings = searchFailed + searchMismatch;
+
+    var r12Block = isRecord(report.pictures_omitted_r12) ? report.pictures_omitted_r12 : null;
+    var r12Rows = r12Block && Array.isArray(r12Block.pages) ? r12Block.pages : [];
+    var r12Pictures = r12Block ? toNumber(r12Block.pictures) : null;
+    var r12RowSum = 0;
+    var r12PageMap = {};
+    var r12PageNums = [];
+    r12Rows.forEach(function(row) {
+      if (!isRecord(row)) return;
+      var count = toNumber(row.pictures) || 0;
+      r12RowSum += count;
+      var pg = toNumber(row.page !== undefined ? row.page : row.page_number);
+      if (pg !== null && !r12PageMap[pg]) {
+        r12PageMap[pg] = true;
+        r12PageNums.push(pg);
+      }
+    });
+    if (r12Pictures === null || r12RowSum > r12Pictures) r12Pictures = r12RowSum;
+
+    var clipBlock = isRecord(report.clip_fill_delivery) ? report.clip_fill_delivery : null;
+    var clipDropped = clipBlock ? (toNumber(clipBlock.dropped) || 0) : 0;
+    var clipApprox = clipBlock ? (toNumber(clipBlock.approximated) || 0) : 0;
+    var clipWarnings = clipDropped + clipApprox;
+
+    var glyphBlock = isRecord(report.text_glyph_codes) ? report.text_glyph_codes : null;
+    var glyphUnproven = glyphBlock ? (toNumber(glyphBlock.unproven) || 0) : 0;
+    var glyphRecovered = glyphBlock ? (toNumber(glyphBlock.recovered) || 0) : 0;
+
+    var derivedWarnings = degradedTotal + searchWarnings + r12Pictures + clipWarnings + glyphUnproven;
+    var warningsReported = toNumber(report.warnings);
+    var warningsCount = warningsReported !== null ? Math.max(warningsReported, derivedWarnings) : derivedWarnings;
+
+    var resolvedScale = isRecord(report.resolved_scale) ? report.resolved_scale : null;
+    var scaleFactor = resolvedScale ? toNumber(resolvedScale.factor) : null;
+    var scaleConfidence = resolvedScale ? toNumber(resolvedScale.confidence) : null;
+    var scaleNotation = resolvedScale && typeof resolvedScale.notation === 'string' ? resolvedScale.notation.trim() : '';
+    var scaleSource = resolvedScale && typeof resolvedScale.source === 'string' ? resolvedScale.source.trim() : '';
+    var scaleFallback = resolvedScale && typeof resolvedScale.fallback_reason === 'string' ? resolvedScale.fallback_reason.trim() : '';
+    var scaleTrusted = Boolean(
+      resolvedScale && scaleFactor !== null && scaleFactor > 0 &&
+      scaleConfidence !== null && scaleConfidence >= 0.70 &&
+      scaleFallback !== 'no_scale_detected'
+    );
+    var scaleMetric = 'None detected';
+    if (scaleTrusted) {
+      scaleMetric = scaleNotation ? (scaleNotation + ' (factor ' + scaleFactor + ')') : ('Factor ' + scaleFactor);
+    } else if (resolvedScale && scaleFallback !== 'no_scale_detected' && (scaleNotation || scaleFactor !== null)) {
+      scaleMetric = 'Unverified (' + (scaleNotation || ('factor ' + scaleFactor)) + ')';
+    }
+
+    metric('Host', host);
+    metric('Report type', 'Resumable summary');
+    metric('Result', resultDisplay);
+    metric('Pages requested', pagesRequested.length);
+    metric('Pages certified', pagesCertified.length);
+    metric('Pages degraded', pagesDegraded.length);
+    metric('Pages skipped', pagesSkipped.length);
+    metric('Warnings', warningsCount);
+    metric('Resolved scale', scaleMetric);
+    if (pageReports.length) metric('Page reports', pageReports.length);
+
+    var severity = 'ok';
+    var heading = 'Resumable Import Looks Healthy';
+
+    if (pagesSkipped.length === 0 && pagesDegraded.length === 0 && warningsCount === 0 && !outcomeState) {
+      addListItem(findings, 'All ' + pagesRequested.length + ' requested page(s) completed and were certified with 0 warnings (pages: ' + formatPageList(pagesRequested) + ').');
+    } else {
+      addListItem(findings, 'Page summary: ' + pagesRequested.length + ' requested, ' + pagesCertified.length + ' certified, ' + pagesDegraded.length + ' degraded, ' + pagesSkipped.length + ' skipped/unfinished.');
+    }
+
+    if (pagesSkipped.length > 0) {
+      if (!outcomeState) {
+        severity = severity === 'ok' ? 'warn' : severity;
+        heading = 'Resumable Import Has Unfinished Pages';
+      }
+      addListItem(findings, 'Skipped or unfinished page(s): ' + formatPageList(pagesSkipped) + ' (' + pagesSkipped.length + ' of ' + pagesRequested.length + ' requested).');
+      addListItem(actions, 'Run Convert / Resume again with the same PDF and options to finish the remaining page(s) (' + formatPageList(pagesSkipped) + ') without re-converting already-certified pages.');
+    }
+
+    if (pagesDegraded.length > 0 || degradedTotal > 0) {
+      severity = severity === 'ok' ? 'warn' : severity;
+      if (heading === 'Resumable Import Looks Healthy') heading = 'Resumable Import Has Degraded Pages';
+      addListItem(findings, 'Degraded text: ' + degradedTotal + ' text item(s) could not be certified' +
+        (pagesDegraded.length ? ' on page(s) ' + formatPageList(pagesDegraded) + ' (exported, NOT certified)' : '') +
+        (degradedTruncated ? ' (item list truncated in summary)' : '') + '.');
+      var shownDegraded = 0;
+      for (var di = 0; di < degradedItems.length && shownDegraded < 3; di++) {
+        var item = degradedItems[di];
+        if (!isRecord(item)) continue;
+        var detail = 'Degraded item (page ' + safeText(item.page) + '): delivered as ' + safeText(item.delivered);
+        if (item.proof_class) detail += ' [' + safeText(item.proof_class) + ']';
+        if (item.reason_code) detail += ' — ' + safeText(item.reason_code);
+        var reasonMsg = truncateText(item.reason, 120);
+        if (reasonMsg) detail += ': ' + reasonMsg;
+        addListItem(findings, detail + '.');
+        shownDegraded++;
+      }
+      addListItem(actions, 'Check degraded text items against the source PDF' +
+        (pagesDegraded.length ? ' on page(s) ' + formatPageList(pagesDegraded) : '') +
+        ' (look for raster patches or visible fallback text on layer P###_TEXT_DEGRADED, and verify no dimension values were dropped).');
+    }
+
+    if (r12Pictures > 0) {
+      severity = severity === 'ok' ? 'warn' : severity;
+      if (heading === 'Resumable Import Looks Healthy') heading = 'Resumable Import Needs Review';
+      addListItem(findings, 'DXF R12 picture omission: ' + r12Pictures + ' picture(s) were left out because DXF R12 cannot hold images' +
+        (r12PageNums.length ? ' on page(s) ' + formatPageList(r12PageNums) : '') +
+        '; outline placeholders were placed on layer P###_PICTURES_OMITTED_R12.');
+      addListItem(actions, 'Choose DXF R2010 (default) or R2000+ instead of R12 and convert again if you need embedded pictures or shaded/raster regions kept in the drawing.');
+    }
+
+    if (searchBlock) {
+      if (searchWarnings > 0) {
+        severity = severity === 'ok' ? 'warn' : severity;
+        if (heading === 'Resumable Import Looks Healthy') heading = 'Resumable Import Needs Review';
+        addListItem(findings, 'Searchable text companions: ' + searchWritten + ' written, ' + searchFailed + ' failed, ' + searchMismatch + ' verification mismatch(es)' +
+          (searchNotRep > 0 ? ', ' + searchNotRep + ' not representable in DXF TEXT' : '') + '.');
+        addListItem(actions, 'Inspect the matching page report in the _resume folder to see which text strings had failed or mismatched hidden search companions on P###_TEXT_SEARCH.');
+      } else if (searchEnabled === true) {
+        addListItem(findings, 'Searchable text companions enabled: ' + searchWritten + ' hidden string(s) written' +
+          (searchNotRep > 0 ? ' (' + searchNotRep + ' skipped as not representable in DXF TEXT)' : '') +
+          (searchLayers.length ? ' across ' + searchLayers.length + ' frozen search layer(s) (prefixed page_NNNN$0$ in the assembled DXF).' : '.'));
+      } else if (searchEnabled === false) {
+        addListItem(findings, 'Searchable text companions (P###_TEXT_SEARCH) were not enabled for these pages.');
+      }
+    }
+
+    if (clipWarnings > 0) {
+      severity = severity === 'ok' ? 'warn' : severity;
+      if (heading === 'Resumable Import Looks Healthy') heading = 'Resumable Import Needs Review';
+      addListItem(findings, 'Clipped fills: ' + clipDropped + ' dropped and ' + clipApprox + ' approximated across the converted pages.');
+      addListItem(actions, 'Visually verify shaded or clipped fill areas against the source PDF and check the per-page reports in the _resume folder for clipped-fill details.');
+    }
+
+    if (glyphUnproven > 0) {
+      severity = severity === 'ok' ? 'warn' : severity;
+      if (heading === 'Resumable Import Looks Healthy') heading = 'Resumable Import Needs Review';
+      addListItem(findings, 'Raw glyph-code text: ' + glyphUnproven + ' span(s) had unproven glyph-code mappings' +
+        (glyphRecovered > 0 ? ' (' + glyphRecovered + ' span(s) recovered)' : '') + '.');
+      addListItem(actions, 'Verify text strings on affected pages against the PDF where fonts used custom or missing Unicode maps.');
+    } else if (glyphRecovered > 0) {
+      addListItem(findings, 'Raw glyph-code recovery succeeded for ' + glyphRecovered + ' span(s) with 0 unproven spans.');
+    }
+
+    if (warningsCount > 0) {
+      severity = severity === 'ok' ? 'warn' : severity;
+      if (heading === 'Resumable Import Looks Healthy') heading = 'Resumable Import Needs Review';
+      if (derivedWarnings === 0) {
+        addListItem(findings, 'The resumable summary recorded ' + warningsCount + ' warning(s). Open the per-page reports in the _resume folder for item-level details.');
+      }
+    }
+
+    if (scaleTrusted) {
+      addListItem(findings, 'Drawing scale found: ' + (scaleNotation || ('factor ' + scaleFactor)) +
+        ' (' + Math.round(scaleConfidence * 100) + '% confidence, factor ' + scaleFactor +
+        (scaleSource ? ', source: ' + scaleSource : '') +
+        '). The DXF stays at paper size times your Scale setting; enter ' + scaleFactor + ' in Scale to draw at real size.');
+    } else if (resolvedScale && scaleFallback !== 'no_scale_detected' && (scaleNotation || scaleFactor !== null || scaleConfidence !== null)) {
+      addListItem(findings, 'Drawing scale was not confirmed' +
+        (scaleNotation ? ' (' + scaleNotation + ')' : '') +
+        (scaleConfidence !== null ? ' at ' + Math.round(scaleConfidence * 100) + '% confidence' : '') +
+        (scaleFallback ? ' (' + scaleFallback + ')' : '') +
+        '. Treat the scale as unknown and check a known dimension in LibreCAD.');
+    } else {
+      addListItem(findings, 'No confirmed drawing scale was detected on the sheet(s). Spot-check a known dimension in LibreCAD.');
+    }
+
+    if (pageReports.length > 0) {
+      addListItem(findings, 'Per-page reports recorded: ' + pageReports.length + ' file(s) in the _resume folder (this summary merges counts across pages).');
+    }
+
+    addListItem(actions, 'For per-page mode choices, geometry counts, font reasons, or text delivery details, open the individual page_reports JSON files inside the _resume folder (next to your output DXF) and load one into Report Doctor.');
+
+    if (severity === 'ok' && !outcomeState) {
+      addListItem(actions, 'Spot-check scale, layers, text placement, and a few known dimensions against the source PDF in LibreCAD.');
+    }
+
+    // Apply terminal result last so advisory warnings never downgrade it.
+    var outcomeLabels = { failed: 'Failed', cancelled: 'Cancelled', incomplete: 'Incomplete', unknown: 'Review' };
+    if (outcomeState) {
+      severity = outcomeState === 'unknown' ? 'warn' : 'risk';
+      heading = outcomeState === 'unknown' ? 'Resumable Import Status Needs Review' : 'Resumable Import ' + outcomeLabels[outcomeState];
+      addListItem(findings, 'Import result: ' + outcomeLabels[outcomeState] + ' (reported result: ' + safeText(report.result) + ').');
+      addListItem(actions, 'This resumable report does not establish a completed import. Review the recorded result and unfinished pages before using the DXF.');
+    }
+
+    if (severity === 'ok') setStatus('ok', 'Healthy');
+    if (severity === 'warn') setStatus('warn', 'Review');
+    if (severity === 'risk') setStatus('risk', 'High Review');
+    if (outcomeState) setStatus(severity, outcomeLabels[outcomeState]);
+    title.textContent = heading;
+
+    var supportLines = [
+      'BlueCollar-Systems Resumable Import Report Summary',
+      'Schema: ' + safeText(report.schema),
+      'Host: ' + safeText(host),
+      'Import result: ' + (outcomeState ? outcomeLabels[outcomeState] : resultDisplay),
+      outcomeState ? 'Reported result: ' + safeText(report.result) : null,
+      'Pages requested: ' + pagesRequested.length + ' (' + formatPageList(pagesRequested) + ')',
+      'Pages certified: ' + pagesCertified.length + (pagesCertified.length ? ' (' + formatPageList(pagesCertified) + ')' : ''),
+      'Pages degraded: ' + pagesDegraded.length + (pagesDegraded.length ? ' (' + formatPageList(pagesDegraded) + ')' : ''),
+      'Pages skipped: ' + pagesSkipped.length + (pagesSkipped.length ? ' (' + formatPageList(pagesSkipped) + ')' : ''),
+      'Warnings: ' + safeText(warningsCount),
+      'Resolved scale: ' + (scaleTrusted
+        ? (scaleNotation || ('factor ' + scaleFactor)) + ' (factor ' + scaleFactor + ', ' + Math.round(scaleConfidence * 100) + '% confidence)'
+        : scaleMetric),
+      'Degraded text items: ' + safeText(degradedTotal) + (degradedTruncated ? ' (truncated)' : ''),
+      searchBlock ? ('Searchable text companions: ' + searchWritten + ' written / ' + searchNotRep + ' not representable / ' + searchFailed + ' failed / ' + searchMismatch + ' mismatch') : null,
+      'Pictures omitted (R12): ' + safeText(r12Pictures),
+      clipBlock ? ('Clipped fills: ' + clipDropped + ' dropped / ' + clipApprox + ' approximated') : null,
+      glyphBlock ? ('Raw glyph codes: ' + glyphUnproven + ' unproven / ' + glyphRecovered + ' recovered') : null,
+      'Page reports listed: ' + pageReports.length + ' (see _resume folder for per-page details)',
+      '',
+      'Notes:',
+      '- Attach screenshots of the source PDF and imported result.',
+      '- Include the matching per-page report from the _resume folder for page-specific issues.',
+      '- Do not send confidential PDFs unless you are comfortable sharing them.'
+    ];
+    support.textContent = supportLines.filter(function(l) {
+      return l !== null && l !== undefined;
+    }).join('\n');
+    emailLink.href = 'mailto:support@bluecollar-systems.com?subject=' +
+      encodeURIComponent('PDF importer resumable report review') +
+      '&body=' + encodeURIComponent(support.textContent);
+    output.classList.remove('hidden');
+    renderTagsTable(parseBootstrapInput());
+  }
+
   function setStatus(level, label) {
     status.className = 'doctor-pill doctor-pill-' + level;
     status.textContent = label;
@@ -782,6 +1127,10 @@
   function analyze(report) {
     if (isReadyCheck(report)) {
       analyzeReadyCheck(report);
+      return;
+    }
+    if (isResumableImportReport(report)) {
+      analyzeResumableReport(report);
       return;
     }
     var host = detectHost(report);
@@ -936,9 +1285,11 @@
         // after lookup or launch failure (gui.py). pdf2dxf.py, the CLI with
         // --editable-text, has no --librecad-exe and never reads the
         // remembered choice: it reads BCS_LIBRECAD_EXECUTABLE, then PATH and
-        // Program Files (LibreCAD INSTALL.md, librecad_runtime.py). With
-        // LibreCAD found, the README lists ordinary TrueType, CID-keyed CFF,
-        // symbol fonts and R12 as reasons native text can be refused.
+        // Program Files (LibreCAD INSTALL.md, librecad_runtime.py). Since
+        // LibreCAD v1.0.119, embedded TrueType fonts with measurable straight
+        // stems work as native editable text; fallback happens for italic or
+        // unmeasured TrueType, unembedded fonts, CID-keyed CFF, recognized
+        // symbol fonts, and DXF R12.
         var lff = libreCADNativeTextEvidence(report);
         var noneEditable = '"Editable text (LibreCAD font)" was chosen, but no text came in as editable text';
         var reasonsText = lff.reasons.length
@@ -947,7 +1298,7 @@
           : '';
         var locateText = 'press "Locate LibreCAD..." in the importer window (it appears after the lookup fails) and pick LibreCAD.exe once; the choice is remembered. With pdf2dxf.py on the command line, set the BCS_LIBRECAD_EXECUTABLE environment variable to the full path of LibreCAD.exe instead';
         var againText = 'import the PDF again with "Editable text (LibreCAD font)" chosen';
-        var causesText = 'The LibreCAD README lists source-pen and format limits that can prevent native editable text: an ordinary TrueType font, a CID-keyed CFF font whose stem metrics the importer cannot use yet (the pen width comes from them), a symbol font, or DXF version R12.';
+        var causesText = 'In LibreCAD importer v1.0.119 and later, embedded TrueType fonts with measurable straight stems (such as standard Arial or Helvetica subsets) work as native editable text. Fallback still happens for italic or unmeasured TrueType fonts, unembedded fonts, CID-keyed CFF fonts, recognized symbol fonts, or DXF version R12.';
         if (lff.romansUnavailable) {
           if (severity !== 'risk') heading = 'LibreCAD Romans Font Unavailable';
           addListItem(findings, noneEditable + '. The native text attempt needs Romans from the selected LibreCAD installation, but the report says that font is unavailable. A verified Unicode font does not prove the required Romans font is usable.' + reasonsText);
@@ -1169,26 +1520,26 @@
         renderTagsTable(parseBootstrapInput());
         return;
       }
-      setError('Paste report JSON or choose a report file first. A parts file can also be listed on its own.');
+      setError('Paste report JSON or choose a report file first. A parts file can also be listed on its own.', 'report');
       return;
     }
     var report;
     try {
       report = JSON.parse(text);
-    } catch (err) {
-      setError('Could not parse JSON: ' + err.message);
+    } catch (_) {
+      setError(looksLikePdfText(text) ? PDF_REPORT_ERROR : INVALID_REPORT_JSON_ERROR, 'report');
       return;
     }
     try {
       var validationError = reportValidationError(report);
       if (validationError) {
-        setError(validationError);
+        setError(validationError, 'report');
         return;
       }
       analyze(report);
-    } catch (err) {
+    } catch (_) {
       resetResult();
-      setError('Could not analyze this report: ' + err.message);
+      setError(UNEXPECTED_REPORT_ERROR, 'report');
     }
   }
 
@@ -1199,6 +1550,11 @@
       var version = ++reportReadVersion;
       resetResult();
       setError('');
+      if (isPdfFile(file)) {
+        jsonInput.value = '';
+        setError(PDF_REPORT_ERROR, 'report');
+        return;
+      }
       var reader = new FileReader();
       reader.onload = function() {
         if (version !== reportReadVersion) return;
@@ -1207,7 +1563,7 @@
       };
       reader.onerror = function() {
         if (version !== reportReadVersion) return;
-        setError('Could not read the selected file.');
+        setError('Could not read the selected file.', 'report');
       };
       reader.readAsText(file);
     });
@@ -1233,17 +1589,26 @@
       var file = bootstrapFileInput.files && bootstrapFileInput.files[0];
       if (!file) return;
       var version = ++bootstrapReadVersion;
-      setError('');
+      clearErrorFor('bootstrap');
+      if (isPdfFile(file)) {
+        if (bootstrapJsonInput) bootstrapJsonInput.value = '';
+        renderTagsTable(null);
+        setError(PDF_BOOTSTRAP_ERROR, 'bootstrap');
+        return;
+      }
       var reader = new FileReader();
       reader.onload = function() {
         if (version !== bootstrapReadVersion) return;
         if (bootstrapJsonInput) bootstrapJsonInput.value = String(reader.result || '');
         if (jsonInput.value.trim()) parseAndAnalyze();
-        else renderTagsTable(parseBootstrapInput());
+        else {
+          setError('');
+          renderTagsTable(parseBootstrapInput());
+        }
       };
       reader.onerror = function() {
         if (version !== bootstrapReadVersion) return;
-        setError('Could not read the selected parts sidecar file.');
+        setError('Could not read the selected parts sidecar file.', 'bootstrap');
       };
       reader.readAsText(file);
     });
@@ -1251,7 +1616,7 @@
 
   if (bootstrapJsonInput) {
     bootstrapJsonInput.addEventListener('blur', function() {
-      setError('');
+      clearErrorFor('bootstrap');
       renderTagsTable(parseBootstrapInput());
     });
   }
