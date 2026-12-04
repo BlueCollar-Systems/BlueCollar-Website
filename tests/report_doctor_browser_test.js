@@ -146,7 +146,10 @@ var REPORT_TEST = String.raw`
       warnings: 2,
       searchable_text_companions: { enabled: true, written: 12, not_representable: 0, failed: 0, mismatch: 0, layers: ['P001_TEXT_SEARCH'] },
       resolved_scale: { factor: 48, notation: '1/4" = 1\'-0"', source: 'titleblock', confidence: 0.95, fallback_reason: null },
-      pictures_omitted_r12: { pictures: 1, pages: [{ page: 2, pictures: 1 }] }
+      pictures_omitted_r12: {
+        pictures: 1,
+        pages: [{ source_page_number: 2, pictures: 1, layer: 'P002_PICTURES_OMITTED_R12' }]
+      }
     });
     selectFile(reportFile, 'D042_import_report.json', resumableJson);
     await waitForValue(reportJson, resumableJson);
@@ -157,6 +160,8 @@ var REPORT_TEST = String.raw`
       'degraded resumable report must show Review status; got: ' + document.getElementById('doctor-status').textContent);
     check(document.getElementById('doctor-metrics').textContent.indexOf('LibreCAD') !== -1,
       'resumable import report must identify host LibreCAD');
+    check(document.getElementById('doctor-findings').textContent.indexOf('on page(s) 2;') !== -1,
+      'resumable report must list writer-shaped source_page_number R12 pages; got: ' + document.getElementById('doctor-findings').textContent);
     check(document.getElementById('doctor-actions').textContent.indexOf('_resume') !== -1,
       'resumable import report must point to _resume page reports');
 

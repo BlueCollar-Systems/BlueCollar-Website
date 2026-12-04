@@ -902,12 +902,16 @@
       if (!isRecord(row)) return;
       var count = toNumber(row.pictures) || 0;
       r12RowSum += count;
-      var pg = toNumber(row.page !== undefined ? row.page : row.page_number);
+      var rawPage = row.source_page_number !== undefined
+        ? row.source_page_number
+        : (row.page !== undefined ? row.page : row.page_number);
+      var pg = toNumber(rawPage);
       if (pg !== null && !r12PageMap[pg]) {
         r12PageMap[pg] = true;
         r12PageNums.push(pg);
       }
     });
+    r12PageNums.sort(function(a, b) { return a - b; });
     if (r12Pictures === null || r12RowSum > r12Pictures) r12Pictures = r12RowSum;
 
     var clipBlock = isRecord(report.clip_fill_delivery) ? report.clip_fill_delivery : null;
