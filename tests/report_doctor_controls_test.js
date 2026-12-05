@@ -199,3 +199,47 @@ test('bootstrap-json blur preserves an active report error but clears bootstrap 
   h.elements['bootstrap-json'].dispatch('blur');
   assert.equal(h.elements['doctor-error'].textContent, '');
 });
+
+test('resumable report reads writer-shaped source_page_number for R12 omitted pictures', () => {
+  const h = harness();
+  const writerShaped = {
+    schema: 'bcs.resumable_import_report/1.0',
+    result: 'complete',
+    pages_requested: [1, 2, 5],
+    pages_certified: [1, 2, 5],
+    pages_degraded: [],
+    warnings: 3,
+    pictures_omitted_r12: {
+      pictures: 3,
+      pages: [
+        { source_page_number: 5, pictures: 2, layer: 'P005_PICTURES_OMITTED_R12' },
+        { source_page_number: 2, pictures: 1, layer: 'P002_PICTURES_OMITTED_R12' }
+      ]
+    }
+  };
+  h.elements['report-json'].value = JSON.stringify(writerShaped);
+  h.elements['analyze-report'].dispatch('click');
+  assert.equal(h.elements['doctor-error'].textContent, '');
+  const findingsText = h.elements['doctor-findings'].childNodes.map((c) => c.textContent).join('\n');
+  assert.match(findingsText, /3 picture\(s\) were left out because DXF R12 cannot hold images on page\(s\) 2, 5;/);
+
+  // Backwards-compatibility with page and page_number row shapes.
+  const compatReport = {
+    schema: 'bcs.resumable_import_report/1.0',
+    result: 'complete',
+    pages_requested: [1, 3, 4],
+    pages_certified: [1, 3, 4],
+    pages_degraded: [],
+    pictures_omitted_r12: {
+      pictures: 2,
+      pages: [
+        { page: 3, pictures: 1 },
+        { page_number: 4, pictures: 1 }
+      ]
+    }
+  };
+  h.elements['report-json'].value = JSON.stringify(compatReport);
+  h.elements['analyze-report'].dispatch('click');
+  const compatFindings = h.elements['doctor-findings'].childNodes.map((c) => c.textContent).join('\n');
+  assert.match(compatFindings, /2 picture\(s\) were left out because DXF R12 cannot hold images on page\(s\) 3, 4;/);
+});
