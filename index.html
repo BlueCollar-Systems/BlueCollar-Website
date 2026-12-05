@@ -162,6 +162,8 @@
                     <a href="https://github.com/BlueCollar-Systems/PDF-Importer-SketchUp" target="_blank" rel="noopener" class="inline-block bg-gray-700 hover:bg-gray-600 px-5 py-3 rounded font-semibold transition text-sm" data-repo-release-link="BlueCollar-Systems/PDF-Importer-SketchUp">View on GitHub &rarr;</a>
                 </div>
                 <p class="text-xs text-gray-400 mt-2" data-repo-asset-info="BlueCollar-Systems/PDF-Importer-SketchUp">Windows package</p>
+                <p class="text-xs text-gray-400 font-mono break-all" data-importer-digest="BlueCollar-Systems/PDF-Importer-SketchUp"></p>
+                <p class="text-sm text-gray-300 mt-2" id="sketchup-185-line-check">If you use v3.7.185, compare short gaps and closely spaced lines against the PDF. The importer can accept a shifted line as a match.</p>
             </div>
             <div class="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-400 transition group">
                 <div class="flex items-center gap-3 mb-3">
@@ -174,6 +176,7 @@
                     <a href="https://github.com/BlueCollar-Systems/PDF-Importer-FreeCAD" target="_blank" rel="noopener" class="inline-block bg-gray-700 hover:bg-gray-600 px-5 py-3 rounded font-semibold transition text-sm" data-repo-release-link="BlueCollar-Systems/PDF-Importer-FreeCAD">View on GitHub &rarr;</a>
                 </div>
                 <p class="text-xs text-gray-400 mt-2" data-repo-asset-info="BlueCollar-Systems/PDF-Importer-FreeCAD">Windows package</p>
+                <p class="text-xs text-gray-400 font-mono break-all" data-importer-digest="BlueCollar-Systems/PDF-Importer-FreeCAD"></p>
             </div>
             <div class="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-400 transition group">
                 <div class="flex items-center gap-3 mb-3">
@@ -186,6 +189,7 @@
                     <a href="https://github.com/BlueCollar-Systems/PDF-Importer-Blender" target="_blank" rel="noopener" class="inline-block bg-gray-700 hover:bg-gray-600 px-5 py-3 rounded font-semibold transition text-sm" data-repo-release-link="BlueCollar-Systems/PDF-Importer-Blender">View on GitHub &rarr;</a>
                 </div>
                 <p class="text-xs text-gray-400 mt-2" data-repo-asset-info="BlueCollar-Systems/PDF-Importer-Blender">Windows package</p>
+                <p class="text-xs text-gray-400 font-mono break-all" data-importer-digest="BlueCollar-Systems/PDF-Importer-Blender"></p>
             </div>
             <div class="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-400 transition group">
                 <div class="flex items-center gap-3 mb-3">
@@ -198,6 +202,7 @@
                     <a href="https://github.com/BlueCollar-Systems/PDF-Importer-LibreCAD" target="_blank" rel="noopener" class="inline-block bg-gray-700 hover:bg-gray-600 px-5 py-3 rounded font-semibold transition text-sm" data-repo-release-link="BlueCollar-Systems/PDF-Importer-LibreCAD">View on GitHub &rarr;</a>
                 </div>
                 <p class="text-xs text-gray-400 mt-2" data-repo-asset-info="BlueCollar-Systems/PDF-Importer-LibreCAD">Windows package</p>
+                <p class="text-xs text-gray-400 font-mono break-all" data-importer-digest="BlueCollar-Systems/PDF-Importer-LibreCAD"></p>
             </div>
         </div>
     </section>
@@ -248,9 +253,9 @@
                         <td class="p-3">Curves, meshes, collections</td>
                         <td class="p-3">Collections / materials</td>
                         <td class="p-3">No native label; closest verified text is used</td>
-                        <td class="p-3">Yes (mesh outlines)</td>
-                        <td class="p-3">Faithful size &amp; rotation (v1.0.63+)</td>
-                        <td class="p-3">Yes on CLI / headless runs</td>
+                        <td class="p-3">Glyph curves or mesh geometry</td>
+                        <td class="p-3">Editable extruded text where the source font can be reproduced</td>
+                        <td class="p-3">Yes, including imports from the File menu</td>
                     </tr>
                     <tr>
                         <td class="p-3 font-semibold text-blue-200">LibreCAD</td>
@@ -282,7 +287,7 @@
             </div>
             <div class="bg-gray-800/50 p-6 rounded-xl border border-gray-700">
                 <h3 class="text-lg font-bold text-blue-300 mb-2">Blender</h3>
-                <p><strong>Step 1:</strong> Download the Windows release ZIP. In Blender, open <strong>Edit → Preferences → Add-ons → Install</strong> and select the ZIP.</p>
+                <p><strong>Step 1:</strong> Download the Windows release ZIP for Blender 3.1 or newer. Open <strong>Edit → Preferences → Add-ons</strong>. On Blender 4.2 or newer, open the menu at the top right and choose <strong>Install from Disk</strong>. On earlier versions, choose <strong>Install</strong>. Select the ZIP.</p>
                 <p class="mt-2"><strong>Step 2:</strong> Enable <em>PDF Vector Importer</em>. PyMuPDF ships inside the release ZIP.</p>
                 <p class="mt-2 text-gray-400">Blender keeps add-ons per version: after upgrading Blender, install the ZIP again.</p>
             </div>

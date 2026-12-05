@@ -80,8 +80,9 @@ changes would ship. `main` can therefore be ahead of what visitors see. To check
 1. **Footer version.** Compare the footer version on
    https://bluecollar-systems.com/ (for example `v1.0.109`) with
    [`VERSION`](VERSION) on `main`. A lower live number means the site is
-   behind. The number changes only when a manual `auto-release` run bumps it,
-   so a match alone does not prove the pages are the same.
+   behind. A reviewed source change updates the footer and `VERSION` together.
+   Publishing a GitHub snapshot is a separate manual step. To verify a site
+   update when the version is unchanged, compare the deployed page or metadata.
 2. **Release metadata.** From an up-to-date checkout of `main`, run
    `python tools/verify_deployed_metadata.py --expected repo-metadata.json --attempts 1`.
    It passes only if the live `/repo-metadata.json` has exactly the bytes of

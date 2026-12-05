@@ -121,12 +121,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Under a shape pack's Download button: the SHA-256 to check the download.
-  function showAssetDigest(asset) {
+  function showAssetDigest(asset, attribute, key) {
     var digest = typeof asset.digest === 'string' ? asset.digest : '';
     if (!asset.name || !/^sha256:[0-9a-f]{64}$/i.test(digest)) return;
-    document.querySelectorAll('[data-asset-digest-for]').forEach(function(el) {
-      if (el.getAttribute('data-asset-digest-for') === asset.name) {
+    document.querySelectorAll('[' + attribute + ']').forEach(function(el) {
+      if (el.getAttribute(attribute) === key) {
         el.textContent = 'SHA-256: ' + digest.slice(7).toLowerCase();
       }
     });
@@ -180,8 +179,18 @@ document.addEventListener('DOMContentLoaded', function() {
         var asset = findDownloadAsset(release.assets, preferredName);
         if (asset && asset.url) {
           el.href = asset.url;
-          if (!preferredName) showAssetInfo(repoKey, asset);
-          if (preferredName) showAssetDigest(asset);
+          if (preferredName) {
+            showAssetDigest(asset, 'data-asset-digest-for', asset.name);
+          } else {
+            showAssetInfo(repoKey, asset);
+            showAssetDigest(asset, 'data-importer-digest', repoKey);
+            if (repoKey === 'BlueCollar-Systems/PDF-Importer-SketchUp') {
+              var note = document.getElementById('sketchup-185-line-check');
+              if (note && /^SketchUp-PDF-Importer_v\d+\.\d+\.\d+\.rbz$/i.test(asset.name)) {
+                note.hidden = asset.name.toLowerCase() !== 'sketchup-pdf-importer_v3.7.185.rbz';
+              }
+            }
+          }
         } else if (!preferredName && release.url) {
           el.href = release.url;
         }

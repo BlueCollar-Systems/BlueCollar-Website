@@ -387,7 +387,8 @@ assert(
 );
 assert(html.includes("Windows may warn that the publisher is unknown"), "FreeCAD and LibreCAD install copy must mention the unsigned-publisher warning");
 assert(html.includes("Window → Extension Manager → Install Extension"), "SketchUp install copy must name Extension Manager");
-assert(html.includes("Edit → Preferences → Add-ons → Install"), "Blender install copy must name Preferences → Add-ons");
+assert(html.includes("Edit → Preferences → Add-ons"), "Blender install copy must name Preferences → Add-ons");
+assert(html.includes("Blender 3.1 or newer") && html.includes("Blender 4.2 or newer") && html.includes("Install from Disk"), "Blender install copy must cover the supported versions and the current menu");
 assert(html.includes("Plugins → Import PDF (BlueCollar)"), "LibreCAD install copy must name the Plugins menu");
 
 const shapesHtml = fs.readFileSync("shapes.html", "utf8");
