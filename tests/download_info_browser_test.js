@@ -45,6 +45,7 @@ var expectedIndex = IMPORTERS.map(function(host) {
     repo: 'BlueCollar-Systems/PDF-Importer-' + host,
     host: host,
     url: asset.url,
+    digest: asset.digest,
     ext: asset.name.slice(asset.name.lastIndexOf('.')).toLowerCase(),
     mb: Math.max(1, Math.round(asset.size / 1048576)) + ' MB'
   };
@@ -78,10 +79,15 @@ var INDEX_TEST = String.raw`
   bcsRun('index.html download captions' + (EXPECT.noSizes ? ' (no sizes)' : ''), async function() {
     await wait(300);
     var notes = [];
+    var note = document.getElementById('sketchup-185-line-check');
+    check(note && !note.hidden === EXPECT.warn, 'SketchUp warning must match the selected RBZ');
     EXPECT.importers.forEach(function(e) {
       var info = document.querySelectorAll('[data-repo-asset-info="' + e.repo + '"]');
       check(info.length === 1, e.host + ' must have one download caption');
       var text = info[0].textContent.trim();
+      var digest = document.querySelector('[data-importer-digest="' + e.repo + '"]');
+      var expectedDigest = /^sha256:[a-f0-9]{64}$/i.test(e.digest) ? 'SHA-256: ' + e.digest.slice(7).toLowerCase() : '';
+      check(digest && digest.textContent === expectedDigest, e.host + ' checksum must match the selected download');
       var link = document.querySelector('a[data-repo-asset-link="' + e.repo + '"]:not([data-asset-name])');
       check(link && link.href === e.url, e.host + ' Download Latest must link to ' + e.url + ', got ' + (link && link.href));
       if (EXPECT.noSizes) {
@@ -160,8 +166,19 @@ function run(name, page, template, expect, payload, size) {
 }
 
 try {
-  run('index-downloads', 'index.html', INDEX_TEST, { importers: expectedIndex }, metadata, { width: 1280, height: 900 });
-  run('index-downloads-nosize', 'index.html', INDEX_TEST, { importers: expectedIndex, noSizes: true }, withoutSizes(metadata), { width: 1280, height: 900 });
+  var warns = primaryAsset('SketchUp').name === 'SketchUp-PDF-Importer_v3.7.185.rbz';
+  run('index-downloads', 'index.html', INDEX_TEST, { importers: expectedIndex, warn: warns }, metadata, { width: 1280, height: 900 });
+  run('index-downloads-nosize', 'index.html', INDEX_TEST, { importers: expectedIndex, warn: warns, noSizes: true }, withoutSizes(metadata), { width: 1280, height: 900 });
+  ['3.7.185', '3.7.186'].forEach(function(version) {
+    var payload = JSON.parse(JSON.stringify(metadata));
+    var expected = expectedIndex.map(function(item) { return Object.assign({}, item); });
+    var su = expected.find(function(item) { return item.host === 'SketchUp'; });
+    var name = 'SketchUp-PDF-Importer_v' + version + '.rbz';
+    su.url = 'https://example.org/' + name;
+    su.digest = 'unavailable';
+    payload.repos[su.repo].latest_release = { tag: 'v' + version, assets: [{ name: name, url: su.url, digest: su.digest }] };
+    run('sketchup-warning-' + version, 'index.html', INDEX_TEST, { importers: expected, warn: version === '3.7.185', noSizes: true }, withoutSizes(payload), { width: 375, height: 812 });
+  });
   run('shapes-checksums', 'shapes.html', SHAPES_TEST, { shapes: expectedShapes }, metadata, { width: 1280, height: 900 });
   run('shapes-checksums-phone', 'shapes.html', SHAPES_TEST, { shapes: expectedShapes }, metadata, { width: 375, height: 812 });
 } finally {
