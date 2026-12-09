@@ -379,14 +379,12 @@ for (const repo of [
   );
 }
 const freecadRepo = "BlueCollar-Systems/PDF-Importer-FreeCAD";
-const freecadTag = html.match(/data-repo-version="BlueCollar-Systems\/PDF-Importer-FreeCAD">(v\d+\.\d+\.\d+)<\/span>/)[1];
 const freecadButton = elementTags.find(tag => tag.startsWith("<a ") && tag.includes("data-static-freecad-setup"));
-assert.strictEqual(attributeValue(freecadButton, "href"),
-  `https://github.com/${freecadRepo}/releases/download/${freecadTag}/FreeCAD-PDF-Importer-Setup_${freecadTag}.exe`,
-  "The static FreeCAD button must download the Windows installer identified by its badge");
+assert.strictEqual(attributeValue(freecadButton, "href"), `https://github.com/${freecadRepo}/releases/latest`,
+  "The source template must leave the direct FreeCAD installer URL to the production release stamp");
 assert.strictEqual(attributeValue(freecadButton, "data-repo-asset-link"), freecadRepo);
-assert(/<noscript><p[^>]*data-static-freecad-checksum>SHA-256: [a-f0-9]{64}<\/p><\/noscript>/.test(html),
-  "The reviewed FreeCAD installer checksum must also be readable without JavaScript");
+assert(/<noscript><p[^>]*data-static-freecad-checksum><\/p><\/noscript>/.test(html),
+  "The no-script checksum must be supplied by the same release stamp as the installer URL");
 for (const host of ["After upgrading FreeCAD", "after upgrading SketchUp", "after upgrading Blender"]) {
   assert(html.includes(host), "install steps must tell people what to do " + host.toLowerCase());
 }

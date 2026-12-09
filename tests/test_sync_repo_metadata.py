@@ -429,7 +429,7 @@ class FreeCADStaticSetupTests(unittest.TestCase):
                 checksum = "SHA-256: " + "e" * 64 if digest else ""
                 self.assertIn(f"data-static-freecad-checksum>{checksum}</p>", result)
                 changed = [a for a, b in zip(source.splitlines(), result.splitlines(), strict=True) if a != b]
-                self.assertEqual(len(changed), 3)
+                self.assertEqual(len(changed), 3 if digest else 2)
 
     def test_paused_card_is_never_activated_by_metadata(self):
         html = '<button disabled aria-describedby="freecad-download-status">Windows download paused</button>'
