@@ -345,6 +345,28 @@ def build_metadata(token: str | None, previous_repos: dict[str, Any] | None = No
     }
 
 
+def _stamp_freecad_setup(html: str, release: dict[str, Any]) -> str:
+    """Keep the active Windows download and its no-script checksum on the same release."""
+    if "<a data-static-freecad-setup " not in html:
+        return html
+    tag = release.get("tag") or ""
+    name = f"FreeCAD-PDF-Importer-Setup_{tag}.exe"
+    url = f"https://github.com/BlueCollar-Systems/PDF-Importer-FreeCAD/releases/download/{tag}/{name}"
+    assets = [
+        asset for asset in release.get("assets", [])
+        if asset.get("name") == name and asset.get("url") == url
+    ]
+    if not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or len(assets) != 1:
+        raise ValueError("Active FreeCAD Windows download requires the published setup asset for its badge")
+    digest = assets[0].get("digest") or ""
+    checksum = f"SHA-256: {digest[7:].lower()}" if re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest) else ""
+    html, links = re.subn(r'(<a data-static-freecad-setup href=")[^"]*(")', rf'\g<1>{url}\2', html)
+    html, captions = re.subn(r'( data-static-freecad-checksum>)[^<]*(</p>)', rf'\g<1>{checksum}\2', html)
+    if links != 1 or captions != 1:
+        raise ValueError("Expected one FreeCAD Windows download and one no-script checksum")
+    return html
+
+
 def stamp_html_versions(payload: dict[str, Any], pages_root: Path = Path(".")) -> None:
     """Write latest release tags into static HTML as fallback content."""
     import re
@@ -380,6 +402,8 @@ def stamp_html_versions(payload: dict[str, Any], pages_root: Path = Path(".")) -
             if not release or not release.get("tag"):
                 continue
             tag = release["tag"]
+            if repo_key == "BlueCollar-Systems/PDF-Importer-FreeCAD":
+                html = _stamp_freecad_setup(html, release)
             # Match: data-repo-version="<repo_key>">anything</span|p|...>
             pattern = re.compile(
                 r'(<(?![^>]*data-release-channel="steel")[^>]*data-repo-version="'
