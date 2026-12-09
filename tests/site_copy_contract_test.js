@@ -365,7 +365,6 @@ assert(
 );
 for (const repo of [
   "BlueCollar-Systems/PDF-Importer-SketchUp",
-  "BlueCollar-Systems/PDF-Importer-FreeCAD",
   "BlueCollar-Systems/PDF-Importer-Blender",
   "BlueCollar-Systems/PDF-Importer-LibreCAD",
 ]) {
@@ -378,14 +377,23 @@ for (const repo of [
     repo + " Download Latest card must have one data-repo-asset-info caption"
   );
 }
-for (const host of ["After upgrading FreeCAD", "after upgrading SketchUp", "after upgrading Blender"]) {
+assert(
+  /<button\b[^>]*\bdisabled\b[^>]*aria-describedby="freecad-download-status"[^>]*>Windows download paused<\/button>/.test(html)
+    && !elementTags.some((tag) =>
+      ["data-repo-asset-link", "data-repo-release-link"].some((key) =>
+        attributeValue(tag, key) === "BlueCollar-Systems/PDF-Importer-FreeCAD"
+      ) && !attributeValue(tag, "data-release-channel")
+    ),
+  "FreeCAD Windows must be paused in the raw HTML and stay paused when release metadata loads"
+);
+for (const host of ["after upgrading SketchUp", "after upgrading Blender"]) {
   assert(html.includes(host), "install steps must tell people what to do " + host.toLowerCase());
 }
 assert(
   html.includes("not listed in FreeCAD’s Addon Manager") && !html.includes("Tools → Addon Manager"),
   "FreeCAD install copy must say the importer is not in the Addon Manager"
 );
-assert(html.includes("Windows may warn that the publisher is unknown"), "FreeCAD and LibreCAD install copy must mention the unsigned-publisher warning");
+assert(html.includes("Windows may warn that the publisher is unknown"), "LibreCAD install copy must mention the unsigned-publisher warning");
 assert(html.includes("Window → Extension Manager → Install Extension"), "SketchUp install copy must name Extension Manager");
 assert(html.includes("Edit → Preferences → Add-ons"), "Blender install copy must name Preferences → Add-ons");
 assert(html.includes("Blender 3.1 or newer") && html.includes("Blender 4.2 or newer") && html.includes("Install from Disk"), "Blender install copy must cover the supported versions and the current menu");

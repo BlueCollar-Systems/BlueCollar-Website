@@ -1,6 +1,6 @@
 // Real-browser regression for the download captions and checksums that
 // nav.js fills from /repo-metadata.json:
-// - home page: each importer's Download Latest button shows file type and
+// - home page: each active Download Latest button shows file type and
 //   size (and "Windows" for Windows packages), and still links to the
 //   release asset;
 // - Free Shapes: each shape pack shows its SHA-256 under Download ZIP, and
@@ -15,7 +15,7 @@ var path = require('path');
 var harness = require('./browser_harness');
 
 var metadata = JSON.parse(fs.readFileSync(path.join(harness.ROOT, 'repo-metadata.json'), 'utf8'));
-var IMPORTERS = ['SketchUp', 'FreeCAD', 'Blender', 'LibreCAD'];
+var IMPORTERS = ['SketchUp', 'Blender', 'LibreCAD'];
 
 function releaseAssets(repoKey, channel) {
   var repo = metadata.repos[repoKey] || {};
@@ -81,6 +81,15 @@ var INDEX_TEST = String.raw`
     var notes = [];
     var note = document.getElementById('sketchup-185-line-check');
     check(note && !note.hidden === EXPECT.warn, 'SketchUp warning must match the selected RBZ');
+    var status = document.getElementById('freecad-download-status');
+    check(status && /missing labels and hatch lines/i.test(status.textContent), 'FreeCAD must explain the drawing fixes');
+    var card = status.parentElement;
+    var paused = card.querySelector('button[aria-describedby="freecad-download-status"]');
+    check(paused && paused.disabled && /Windows download paused/.test(paused.textContent),
+      'FreeCAD Windows must have a disabled download control');
+    var links = Array.from(card.querySelectorAll('a[href]'));
+    check(links.length === 1 && links[0].href === 'https://github.com/BlueCollar-Systems/PDF-Importer-FreeCAD',
+      'FreeCAD card must link only to the project during the pause');
     EXPECT.importers.forEach(function(e) {
       var info = document.querySelectorAll('[data-repo-asset-info="' + e.repo + '"]');
       check(info.length === 1, e.host + ' must have one download caption');
