@@ -168,14 +168,16 @@
             <div class="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-400 transition group">
                 <div class="flex items-center gap-3 mb-3">
                     <h3 class="text-2xl font-bold group-hover:text-blue-400">FreeCAD PDF Importer</h3>
-                    <span class="text-xs font-mono bg-gray-700 text-blue-300 px-2 py-0.5 rounded" data-repo-version="BlueCollar-Systems/PDF-Importer-FreeCAD">v4.0.115</span>
+                    <span class="text-xs font-mono bg-gray-700 text-blue-300 px-2 py-0.5 rounded" data-repo-version="BlueCollar-Systems/PDF-Importer-FreeCAD">v4.0.121</span>
                 </div>
-                <p class="text-gray-400 mb-6">Import PDF lines, text, and images into FreeCAD. This importer is not listed in FreeCAD’s Addon Manager. On a Mac or Linux PC, use the manual install notes on GitHub. Those steps are untested from this site.</p>
+                <p class="text-gray-400 mb-6">Import PDF lines, text, and images into FreeCAD. Download Latest is the Windows setup file. This importer is not listed in FreeCAD’s Addon Manager. On a Mac or Linux PC, use the manual install notes on GitHub. Those steps are untested from this site.</p>
                 <div class="flex flex-wrap gap-3">
-                    <button type="button" disabled aria-describedby="freecad-download-status" class="inline-block bg-gray-700 text-gray-300 px-5 py-3 rounded font-semibold text-sm">Windows download paused</button>
-                    <a href="https://github.com/BlueCollar-Systems/PDF-Importer-FreeCAD" target="_blank" rel="noopener" class="inline-block bg-gray-700 hover:bg-gray-600 px-5 py-3 rounded font-semibold transition text-sm">View on GitHub &rarr;</a>
+                    <a data-static-freecad-setup href="https://github.com/BlueCollar-Systems/PDF-Importer-FreeCAD/releases/download/v4.0.121/FreeCAD-PDF-Importer-Setup_v4.0.121.exe" target="_blank" rel="noopener" class="inline-block bg-blue-700 hover:bg-blue-600 px-5 py-3 rounded font-semibold transition text-sm" data-repo-asset-link="BlueCollar-Systems/PDF-Importer-FreeCAD">Download Latest</a>
+                    <a href="https://github.com/BlueCollar-Systems/PDF-Importer-FreeCAD" target="_blank" rel="noopener" class="inline-block bg-gray-700 hover:bg-gray-600 px-5 py-3 rounded font-semibold transition text-sm" data-repo-release-link="BlueCollar-Systems/PDF-Importer-FreeCAD">View on GitHub &rarr;</a>
                 </div>
-                <p id="freecad-download-status" class="text-sm text-gray-300 mt-2">The Windows download is paused while we verify fixes for missing labels and hatch lines that extend outside their boundaries.</p>
+                <p class="text-xs text-gray-400 mt-2" data-repo-asset-info="BlueCollar-Systems/PDF-Importer-FreeCAD">Windows package</p>
+                <p class="text-xs text-gray-400 font-mono break-all" data-importer-digest="BlueCollar-Systems/PDF-Importer-FreeCAD"></p>
+                <noscript><p class="text-xs text-gray-400 font-mono break-all" data-static-freecad-checksum>SHA-256: 49d553f13a6a78e3a489bca8c027cc0cc1c530be468d7bcb38d0b0787bc5b22b</p></noscript>
             </div>
             <div class="bg-gray-800/50 p-8 rounded-xl border border-gray-700 hover:border-blue-400 transition group">
                 <div class="flex items-center gap-3 mb-3">
@@ -210,7 +212,7 @@
     <section id="install-help" class="max-w-4xl mx-auto px-6 py-20 border-t border-gray-800">
         <h2 class="text-3xl font-bold mb-4 text-center uppercase tracking-widest text-gray-400">Easy Install (No Terminal Required)</h2>
         <p class="text-center text-gray-400 mb-10 max-w-2xl mx-auto">Each importer is designed for shop-floor PCs. Download the release, install once, and use the built-in checks if anything is missing.</p>
-        <p class="text-center text-gray-300 mb-10 max-w-3xl mx-auto text-sm leading-relaxed"><strong>Downloads here are 64-bit Windows packages</strong> for SketchUp, LibreCAD, and Blender. Current Windows release packages bundle their required runtime dependencies where needed, including Poppler helpers in the SketchUp RBZ; no system Python, Ruby gems, OS developer tools, or separate helper download is required for normal imports. <strong>No internet is required after the release is downloaded and installed.</strong> On Mac or Linux the Blender and LibreCAD downloads here will not run; see each project&rsquo;s install notes on GitHub for a manual setup. SketchUp on Mac: untested. <strong>SketchUp Make 2017</strong> is supported with importer <strong>v3.7.90 or newer</strong>; we do not redistribute SketchUp — obtain it from Trimble or use an installer you already own.</p>
+        <p class="text-center text-gray-300 mb-10 max-w-3xl mx-auto text-sm leading-relaxed"><strong>Downloads here are 64-bit Windows packages</strong> for SketchUp, FreeCAD, LibreCAD, and Blender. Current Windows release packages bundle their required runtime dependencies where needed, including Poppler helpers in the SketchUp RBZ; no system Python, Ruby gems, OS developer tools, or separate helper download is required for normal imports. <strong>No internet is required after the release is downloaded and installed.</strong> On Mac or Linux the Blender, FreeCAD and LibreCAD downloads here will not run; see each project&rsquo;s install notes on GitHub for a manual setup. SketchUp on Mac: untested. <strong>SketchUp Make 2017</strong> is supported with importer <strong>v3.7.90 or newer</strong>; we do not redistribute SketchUp — obtain it from Trimble or use an installer you already own.</p>
         <p class="text-center text-gray-300 mb-10 max-w-3xl mx-auto text-sm leading-relaxed"><strong>Choose a text mode:</strong> <strong>Text</strong> and <strong>Labels</strong> request editable text. <strong>3D Text</strong> requests raised lettering. <strong>Glyphs</strong> and <strong>Geometry</strong> use vector outlines, while <strong>Raster</strong> uses images of the text. When a host or font cannot reproduce an item faithfully in the requested mode, its import report identifies the verified alternative. <strong>LibreCAD remains 2D in every mode.</strong> Use <a href="/report-doctor" class="text-blue-400 hover:underline">Report Doctor</a> to read the result and any fallback explanation.</p>
 
         <div class="overflow-x-auto mb-10">
@@ -279,8 +281,10 @@
             </div>
             <div class="bg-gray-800/50 p-6 rounded-xl border border-gray-700">
                 <h3 class="text-lg font-bold text-blue-300 mb-2">FreeCAD</h3>
-                <p><strong>Windows:</strong> The installer link will return here once the corrected release is available.</p>
-                <p class="mt-2"><strong>Mac and Linux:</strong> The importer is not listed in FreeCAD’s Addon Manager. Follow the manual install notes on the GitHub page. Those steps are untested from this site.</p>
+                <p><strong>Windows:</strong> Download <code>FreeCAD-PDF-Importer-Setup_vX.Y.Z.exe</code>, close FreeCAD, and run it. No administrator password is required. Then restart and choose the <em>PDF Vector Importer</em> workbench, or use <strong>File → Import</strong>. Windows may warn that the publisher is unknown until the file is code-signed.</p>
+                <p class="mt-2"><strong>Mac and Linux:</strong> This site’s download is a Windows setup file and will not run there. The importer is not listed in FreeCAD’s Addon Manager. Follow the manual install notes on the GitHub page. Those steps are untested from this site.</p>
+                <p class="mt-2 text-gray-400">Current installers include the private PyMuPDF runtime required by the workbench.</p>
+                <p class="mt-2 text-gray-400">After upgrading FreeCAD, run Setup again to install the workbench in the new version’s settings folder.</p>
             </div>
             <div class="bg-gray-800/50 p-6 rounded-xl border border-gray-700">
                 <h3 class="text-lg font-bold text-blue-300 mb-2">Blender</h3>

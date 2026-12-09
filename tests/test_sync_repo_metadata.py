@@ -408,5 +408,41 @@ class SteelBadgeTests(unittest.TestCase):
             self.assertEqual(SYNC.steel_badge_repos(Path(temp)), {"Org/One", "Org/Two"})
 
 
+class FreeCADStaticSetupTests(unittest.TestCase):
+    def test_release_stamps_the_matching_setup_and_checksum_only(self):
+        repo = "BlueCollar-Systems/PDF-Importer-FreeCAD"
+        source = (ROOT / "index.html").read_text(encoding="utf-8")
+        for tag, digest in (("v6.2.7", "sha256:" + "e" * 64), ("v6.2.8", None)):
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as tmp:
+                page = Path(tmp) / "index.html"
+                page.write_text(source, encoding="utf-8")
+                name = f"FreeCAD-PDF-Importer-Setup_{tag}.exe"
+                url = f"https://github.com/{repo}/releases/download/{tag}/{name}"
+                data = {"repos": {repo: {"latest_release": {"tag": tag, "assets": [
+                    {"name": "SHA256SUMS.txt", "url": "https://example.com/checksums"},
+                    {"name": name, "url": url, "digest": digest},
+                ]}}}}
+                SYNC.stamp_html_versions(data, Path(tmp))
+                result = page.read_text(encoding="utf-8")
+                self.assertIn(f'data-static-freecad-setup href="{url}"', result)
+                self.assertIn(f'data-repo-version="{repo}">{tag}</span>', result)
+                checksum = "SHA-256: " + "e" * 64 if digest else ""
+                self.assertIn(f"data-static-freecad-checksum>{checksum}</p>", result)
+                changed = [a for a, b in zip(source.splitlines(), result.splitlines(), strict=True) if a != b]
+                self.assertEqual(len(changed), 3)
+
+    def test_paused_card_is_never_activated_by_metadata(self):
+        html = '<button disabled aria-describedby="freecad-download-status">Windows download paused</button>'
+        self.assertEqual(SYNC._stamp_freecad_setup(html, {"tag": "v6.2.7", "assets": []}), html)
+
+    def test_wrong_setup_url_cannot_be_stamped(self):
+        source = (ROOT / "index.html").read_text(encoding="utf-8")
+        release = {"tag": "v6.2.7", "assets": [
+            {"name": "FreeCAD-PDF-Importer-Setup_v6.2.7.exe", "url": "https://example.com/wrong.exe"},
+        ]}
+        with self.assertRaisesRegex(ValueError, "published setup asset"):
+            SYNC._stamp_freecad_setup(source, release)
+
+
 if __name__ == "__main__":
     unittest.main()
